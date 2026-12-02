@@ -15,7 +15,7 @@ go install github.com/scrtlabs/reproduce-mr@latest
 ```
 reproduce-mr [measure] [flags]   compute MRTD and RTMR0-3 from build artifacts (default)
 reproduce-mr verify [flags]      check a node's event log and quote against them
-reproduce-mr acpi <command>      work with published ACPI profiles (list, hash, split, import-template)
+reproduce-mr acpi <command>      work with published ACPI profiles (list, hash, split; import-template is deprecated)
 reproduce-mr registry [flags]    generate secretvm-verify registry rows for a release
 ```
 
@@ -38,7 +38,7 @@ reproduce-mr -tcbver 7 -cpu 1 -memory 2G \
 | `-tcbver` | TDX module MRTD algorithm: `6` or `7` |
 | `-acpi-profile` | Published ACPI profile of the host (see [acpi/README.md](acpi/README.md)); profiles are built into the binary, `-acpi-root` overrides |
 | `-acpi` | Directory with raw ACPI blobs (`tables.bin`, `rsdp.bin`, `table-loader.bin`), e.g. dumped from a node |
-| `-templates` | Deprecated: legacy `template_qemu_cpu<N>.hex` directory |
+| `-templates` | Deprecated: legacy `template_qemu_cpu<N>.hex` directory; the RSDP and loader script are reconstructed, not measured. Use `-acpi-profile` or `-acpi` |
 | `-events` | Also print the expected event list of each RTMR |
 | `-v` | Print the expected event lists to stderr |
 

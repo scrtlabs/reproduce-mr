@@ -45,7 +45,7 @@ acpi/<profile>/<variant>/dsl/*.dsl          disassembly for review (iasl -d)
 }
 ```
 
-`source` is `fw_cfg-dump` for blobs read from a running guest, or `legacy-template` for blobs
+`source` is `fw_cfg-dump` for blobs read from a running guest, or `legacy-template` (deprecated) for blobs
 converted from an old `template_qemu_cpuN.hex` (RSDP and loader reconstructed, not dumped).
 `memory_mb` may be added to a variant if the tables turn out to depend on memory size.
 

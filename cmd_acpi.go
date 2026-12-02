@@ -17,7 +17,8 @@ Commands:
   hash <dir>                             print the manifest variant entry for a blob directory
   split -o <outdir> <tables.bin>         write each ACPI table to <SIG>.dat (for iasl -d)
   import-template -templates <dir> -cpu N -o <outdir>
-                                         convert a legacy template_qemu_cpuN.hex to the three blobs
+                                         deprecated: convert a legacy template_qemu_cpuN.hex to the
+                                         three blobs; dump them from a guest instead
 `
 
 func runAcpi(args []string) {
@@ -117,6 +118,7 @@ func acpiImportTemplate(args []string) {
 	if *templates == "" || *outDir == "" || *cpu < 1 || *cpu > 255 {
 		fatalf("usage: reproduce-mr acpi import-template -templates <dir> -cpu N -o <outdir>")
 	}
+	fmt.Fprintln(os.Stderr, "Warning: import-template is deprecated; dump the blobs from a guest with scripts/dump-acpi.sh")
 	blobs, err := internal.AcpiBlobsFromTemplate(*templates, uint8(*cpu))
 	if err != nil {
 		fatalf("%v", err)

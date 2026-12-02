@@ -12,6 +12,9 @@ import (
 
 // AcpiBlobsFromTemplate converts a legacy tables template into the three fw_cfg blobs, with the
 // RSDP and loader script reconstructed by GenerateTablesQemu.
+//
+// Deprecated: legacy templates reconstruct the RSDP and loader script; use blobs dumped from a
+// guest (ReadAcpiBlobs, AcpiProfile.Blobs) instead.
 func AcpiBlobsFromTemplate(templatesPath string, cpuCount uint8) (*AcpiBlobs, error) {
 	tables, rsdp, loader, err := GenerateTablesQemu(templatesPath, cpuCount)
 	if err != nil {
@@ -24,6 +27,9 @@ func AcpiBlobsFromTemplate(templatesPath string, cpuCount uint8) (*AcpiBlobs, er
 // etc/acpi/rsdp and etc/table-loader) from a template of the tables blob for the given CPU
 // count. The RSDP and the loader script are reconstructed for QEMU's q35 table layout
 // (FACS, DSDT, FACP, APIC, MCFG, WAET, RSDT).
+//
+// Deprecated: legacy templates reconstruct the RSDP and loader script; use blobs dumped from a
+// guest (ReadAcpiBlobs, AcpiProfile.Blobs) instead.
 func GenerateTablesQemu(templatesPath string, cpuCount uint8) ([]byte, []byte, []byte, error) {
 	// Fetch template based on CPU count.
 	fn := fmt.Sprintf("template_qemu_cpu%d.hex", cpuCount)
