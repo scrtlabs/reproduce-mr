@@ -92,23 +92,25 @@ func GenerateTablesQemu(templatesPath string, memorySize uint64, cpuCount uint8)
 // findAcpiTable searches for the ACPI table with the given signature and returns its offset,
 // checksum offset and length.
 func findAcpiTable(tables []byte, signature string) (uint32, uint32, uint32, error) {
-	if len(tables) < 12 {
-		return 0, 0, 0, fmt.Errorf("ACPI table is too short")
-	}
+	const headerLen = 36 // Standard ACPI table header.
 	// Walk the tables to find the right one.
-	var offset int
+	offset := 0
 	for {
-		if offset >= len(tables) {
+		if offset+headerLen > len(tables) {
 			return 0, 0, 0, fmt.Errorf("ACPI table '%s' not found", signature)
 		}
 
 		tblSig := string(tables[offset : offset+4])
 		tblLen := int(binary.LittleEndian.Uint32(tables[offset+4 : offset+8]))
+		if tblLen == 0 {
+			// Zero padding after the last table.
+			return 0, 0, 0, fmt.Errorf("ACPI table '%s' not found", signature)
+		}
+		if tblLen < headerLen || offset+tblLen > len(tables) {
+			return 0, 0, 0, fmt.Errorf("malformed ACPI table '%s' at offset %d (length %d)", tblSig, offset, tblLen)
+		}
 		if tblSig == signature {
 			return uint32(offset), uint32(offset + 9), uint32(tblLen), nil
-		}
-		if tblLen == 0 {
-			return 0, 0, 0, fmt.Errorf("ACPI table '%s' not found at offset %d", tblSig, offset)
 		}
 		// Skip other tables.
 		offset += tblLen
