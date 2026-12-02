@@ -175,6 +175,25 @@ func (p *AcpiProfile) Blobs(v *AcpiVariant) (*AcpiBlobs, error) {
 	return b, nil
 }
 
+// AcpiMatch is a published variant whose digests equal a set of measured digests.
+type AcpiMatch struct {
+	Profile *AcpiProfile
+	Variant *AcpiVariant
+}
+
+// MatchAcpiDigests returns every published variant with exactly these digests.
+func MatchAcpiDigests(profiles []*AcpiProfile, d AcpiDigests) []AcpiMatch {
+	var out []AcpiMatch
+	for _, p := range profiles {
+		for i := range p.Manifest.Variants {
+			if p.Manifest.Variants[i].SHA384 == d {
+				out = append(out, AcpiMatch{Profile: p, Variant: &p.Manifest.Variants[i]})
+			}
+		}
+	}
+	return out
+}
+
 // AcpiTable is one table inside the etc/acpi/tables blob.
 type AcpiTable struct {
 	Signature string

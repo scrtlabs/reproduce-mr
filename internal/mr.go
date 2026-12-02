@@ -28,6 +28,10 @@ type TdxQemuConfig struct {
 	// ReadAcpiBlobs, AcpiProfile.Blobs, or AcpiBlobsFromTemplate for legacy templates).
 	Acpi *AcpiBlobs
 
+	// acpiDigests, when set, replaces the digests of Acpi. Verify uses it to compute the rest
+	// of RTMR0 when a node's ACPI tables are not in any published profile.
+	acpiDigests *[3][]byte
+
 	// RTMR3 inputs (SHA256 digests). RootfsSHA256 and DockerComposeSHA256 are always extended;
 	// DockerFilesSHA256 only when non-nil.
 	RootfsSHA256        []byte
@@ -91,6 +95,8 @@ func MeasureTdxQemu(cfg *TdxQemuConfig) (*TdxMeasurements, error) {
 	}
 	var acpiLoader, acpiRsdp, acpiTables []byte
 	switch {
+	case cfg.acpiDigests != nil:
+		acpiLoader, acpiRsdp, acpiTables = cfg.acpiDigests[0], cfg.acpiDigests[1], cfg.acpiDigests[2]
 	case cfg.Acpi != nil:
 		acpiLoader = measureSha384(cfg.Acpi.Loader)
 		acpiRsdp = measureSha384(cfg.Acpi.Rsdp)

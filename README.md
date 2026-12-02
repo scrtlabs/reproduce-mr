@@ -14,6 +14,7 @@ go install github.com/scrtlabs/reproduce-mr@latest
 
 ```
 reproduce-mr [measure] [flags]   compute MRTD and RTMR0-3 from build artifacts (default)
+reproduce-mr verify [flags]      check a node's event log and quote against them
 reproduce-mr acpi <command>      work with published ACPI profiles (list, hash, split, import-template)
 ```
 
@@ -41,6 +42,22 @@ reproduce-mr -tcbver 7 -cpu 1 -memory 2G \
 | `-v` | Print the expected event lists to stderr |
 
 Errors and diagnostics go to stderr, so stdout is always just the result.
+
+### verify
+
+```bash
+# On the node (needs CONFIG_FW_CFG_SYSFS): ACPI blobs + event log
+scripts/dump-acpi.sh /tmp/node
+# On the verifier, with the node's quote and the published build artifacts
+reproduce-mr verify -eventlog node/ccel.bin -quote quote.hex -acpi-blobs node \
+  -tcbver 7 -fw ovmf.fd -kernel bzImage -initrd initramfs.cpio.gz \
+  -rootfs rootfs-prod.iso -dockercompose docker-compose.yaml -cmdline "..."
+```
+
+`verify` replays the event log against the quote, identifies the node's ACPI profile and CPU
+count from its ACPI events, derives the memory size from its TD HOB event, then compares every
+expected event with the logged one and reports which input differs. It does not check the
+quote's signature; verify the quote with Intel DCAP (e.g. secretvm-verify) first.
 
 ### Output Format
 The tool outputs the following measurements:

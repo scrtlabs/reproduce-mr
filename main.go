@@ -11,6 +11,7 @@ const usage = `reproduce-mr computes and checks TDX measurements of SecretVM gue
 
 Usage:
   reproduce-mr [measure] [flags]   compute MRTD and RTMR0-3 from build artifacts (default)
+  reproduce-mr verify [flags]      check a node's event log and quote against them
   reproduce-mr acpi <command>      work with published ACPI profiles (list, hash, split, import-template)
 
 Run "reproduce-mr <command> -h" for the flags of a command.
@@ -25,6 +26,8 @@ func main() {
 	switch cmd {
 	case "measure":
 		runMeasure(args)
+	case "verify":
+		runVerify(args)
 	case "acpi":
 		runAcpi(args)
 	case "help":
