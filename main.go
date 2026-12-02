@@ -12,18 +12,11 @@ import (
 )
 
 type measurementOutput struct {
-	MRTD         string `json:"mrtd"`
-	RTMR0        string `json:"rtmr0"`
-	RTMR1        string `json:"rtmr1"`
-	RTMR2        string `json:"rtmr2"`
-	RTMR3        string `json:"rtmr3"`
-	MrAggregated string `json:"mr_aggregated"`
-	MrImage      string `json:"mr_image"`
-}
-
-var knownKeyProviders = map[string]string{
-	"sgx-v0": "0x4888adb026ff91c1320c4f544a9f5d9e0561e13fc64947a10aa1556d0071b2cc",
-	"none":   "0x3369c4d32b9f1320ebba5ce9892a283127b7e96e1d511d7f292e5d9ed2c10b8c",
+	MRTD  string `json:"mrtd"`
+	RTMR0 string `json:"rtmr0"`
+	RTMR1 string `json:"rtmr1"`
+	RTMR2 string `json:"rtmr2"`
+	RTMR3 string `json:"rtmr3"`
 }
 
 // parseMemorySize parses a human readable memory size (e.g., "1G", "512M") into megabytes
@@ -79,7 +72,6 @@ func (m *memoryValue) Set(value string) error {
 }
 
 func main() {
-	const defaultMrKeyProvider = "0x0000000000000000000000000000000000000000000000000000000000000000"
 	var (
 		fwPath            string
 		kernelPath        string
@@ -92,7 +84,6 @@ func main() {
 		tcbver            uint
 		kernelCmdline     string
 		jsonOutput        bool
-		mrKeyProvider     string = defaultMrKeyProvider
 		templatesPath     string
 	)
 
@@ -107,14 +98,8 @@ func main() {
 	flag.UintVar(&cpuCountUint, "cpu", 1, "Number of CPUs")
 	flag.StringVar(&kernelCmdline, "cmdline", "", "Kernel command line")
 	flag.BoolVar(&jsonOutput, "json", false, "Output in JSON format")
-	flag.StringVar(&mrKeyProvider, "mrkp", defaultMrKeyProvider, "Measurement of key provider")
 	flag.StringVar(&templatesPath, "templates", "", "Path to templates directory")
 	flag.Parse()
-
-	// If the mrKeyProvider is in the knownKeyProviders, replace it with the value
-	if knownKeyProvider, ok := knownKeyProviders[mrKeyProvider]; ok {
-		mrKeyProvider = knownKeyProvider
-	}
 
 	if templatesPath == "" {
 		fmt.Println("Error: templates path is required")
@@ -185,13 +170,11 @@ func main() {
 
 	if jsonOutput {
 		output := measurementOutput{
-			MRTD:         fmt.Sprintf("%x", measurements.MRTD),
-			RTMR0:        fmt.Sprintf("%x", measurements.RTMR0),
-			RTMR1:        fmt.Sprintf("%x", measurements.RTMR1),
-			RTMR2:        fmt.Sprintf("%x", measurements.RTMR2),
-			RTMR3:        fmt.Sprintf("%x", measurements.RTMR3),
-			MrAggregated: measurements.CalculateMrAggregated(mrKeyProvider),
-			MrImage:      measurements.CalculateMrImage(),
+			MRTD:  fmt.Sprintf("%x", measurements.MRTD),
+			RTMR0: fmt.Sprintf("%x", measurements.RTMR0),
+			RTMR1: fmt.Sprintf("%x", measurements.RTMR1),
+			RTMR2: fmt.Sprintf("%x", measurements.RTMR2),
+			RTMR3: fmt.Sprintf("%x", measurements.RTMR3),
 		}
 		jsonData, err := json.MarshalIndent(output, "", "  ")
 		if err != nil {
@@ -205,7 +188,5 @@ func main() {
 		fmt.Printf("RTMR1: %x\n", measurements.RTMR1)
 		fmt.Printf("RTMR2: %x\n", measurements.RTMR2)
 		fmt.Printf("RTMR3: %x\n", measurements.RTMR3)
-		fmt.Printf("MR_AGGREGATED: %s\n", measurements.CalculateMrAggregated(mrKeyProvider))
-		fmt.Printf("MR_IMAGE: %s\n", measurements.CalculateMrImage())
 	}
 }
