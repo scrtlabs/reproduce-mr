@@ -12,10 +12,26 @@ go install github.com/scrtlabs/reproduce-mr@latest
 
 ## Usage
 
-You can specify files directly using command line options:
 ```bash
-reproduce-mr -fw firmware.bin -kernel vmlinuz [options]
+reproduce-mr -tcbver 7 -cpu 1 -memory 2G \
+  -fw ovmf.fd -kernel bzImage -initrd initramfs.cpio.gz \
+  -rootfs rootfs-prod.iso -dockercompose docker-compose.yaml \
+  -cmdline "console=ttyS0 loglevel=7 clearcpuid=mtrr,rtmr ro" \
+  -templates <ACPI templates dir> [-dockerfiles docker-files.tar] [-json] [-events] [-v]
 ```
+
+| Flag | Meaning |
+| --- | --- |
+| `-fw`, `-kernel`, `-initrd` | Firmware, kernel and initramfs as built by secret-vm-build |
+| `-rootfs`, `-dockercompose`, `-dockerfiles` | RTMR3 inputs; hashed as files are streamed |
+| `-cmdline` | Kernel command line passed to QEMU with `-append` |
+| `-cpu`, `-memory` | vCPU count (1-255) and memory size of the VM |
+| `-tcbver` | TDX module MRTD algorithm: `6` or `7` |
+| `-templates` | Directory with ACPI table templates `template_qemu_cpu<N>.hex` |
+| `-events` | Also print the expected event list of each RTMR |
+| `-v` | Print the expected event lists to stderr |
+
+Errors and diagnostics go to stderr, so stdout is always just the result.
 
 ### Output Format
 The tool outputs the following measurements:
@@ -41,11 +57,20 @@ RTMR3: 0f1e2d3c4b5a6978...
 ```
 
 ### Measurement Details
-- `MRTD`: Measured Root of Trust for Data
-- `RTMR0`: Runtime Measurement Register 0
-- `RTMR1`: Runtime Measurement Register 1
-- `RTMR2`: Runtime Measurement Register 2
-- `RTMR3`: Runtime Measurement Register 3
+- `MRTD`: initial TD contents (the firmware image)
+- `RTMR0`: firmware configuration: TD HOB (memory layout), OVMF variable store, Secure Boot variables, ACPI tables, boot variables
+- `RTMR1`: kernel image
+- `RTMR2`: kernel command line and initramfs
+- `RTMR3`: docker-compose.yaml, rootfs image and docker-files.tar hashes, extended at boot by the guest
+
+With `-events`, the output also lists every event extended into each RTMR, with its digest. Compare
+these entry by entry with a node's event log to find which input differs.
+
+### Tests
+
+`go test ./...` runs unit tests. End-to-end checks against real quotes need the build artifacts,
+so they run only when `REPRODUCE_MR_GOLDEN` points to a directory of cases (see
+`internal/golden_test.go` for the format).
 
 ## License
 

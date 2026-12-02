@@ -10,7 +10,11 @@ import (
 	"strings"
 )
 
-func GenerateTablesQemu(templatesPath string, memorySize uint64, cpuCount uint8) ([]byte, []byte, []byte, error) {
+// GenerateTablesQemu builds the three ACPI blobs QEMU serves over fw_cfg (etc/acpi/tables,
+// etc/acpi/rsdp and etc/table-loader) from a template of the tables blob for the given CPU
+// count. The RSDP and the loader script are reconstructed for QEMU's q35 table layout
+// (FACS, DSDT, FACP, APIC, MCFG, WAET, RSDT).
+func GenerateTablesQemu(templatesPath string, cpuCount uint8) ([]byte, []byte, []byte, error) {
 	// Fetch template based on CPU count.
 	fn := fmt.Sprintf("template_qemu_cpu%d.hex", cpuCount)
 
