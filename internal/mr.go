@@ -24,8 +24,9 @@ type TdxQemuConfig struct {
 	// TCBVersion selects the TDX module's MRTD algorithm: 6 or 7.
 	TCBVersion uint8
 
-	// TemplatesPath is the directory holding ACPI table templates (template_qemu_cpuN.hex).
-	TemplatesPath string
+	// Acpi holds the raw fw_cfg ACPI blobs of the host profile and VM shape (see
+	// ReadAcpiBlobs, AcpiProfile.Blobs, or AcpiBlobsFromTemplate for legacy templates).
+	Acpi *AcpiBlobs
 
 	// RTMR3 inputs (SHA256 digests). RootfsSHA256 and DockerComposeSHA256 are always extended;
 	// DockerFilesSHA256 only when non-nil.
@@ -88,9 +89,14 @@ func MeasureTdxQemu(cfg *TdxQemuConfig) (*TdxMeasurements, error) {
 	if err != nil {
 		return nil, err
 	}
-	tables, rsdp, loader, err := GenerateTablesQemu(cfg.TemplatesPath, cfg.CPUCount)
-	if err != nil {
-		return nil, fmt.Errorf("failed to generate ACPI tables: %w", err)
+	var acpiLoader, acpiRsdp, acpiTables []byte
+	switch {
+	case cfg.Acpi != nil:
+		acpiLoader = measureSha384(cfg.Acpi.Loader)
+		acpiRsdp = measureSha384(cfg.Acpi.Rsdp)
+		acpiTables = measureSha384(cfg.Acpi.Tables)
+	default:
+		return nil, fmt.Errorf("ACPI tables are required")
 	}
 	m.Events[0] = []Event{
 		{"TD HOB", tdHobHash},
@@ -101,9 +107,9 @@ func MeasureTdxQemu(cfg *TdxQemuConfig) (*TdxMeasurements, error) {
 		{"EFI variable db", measureTdxEfiVariable(efiImageSecurityDbGUID, "db")},
 		{"EFI variable dbx", measureTdxEfiVariable(efiImageSecurityDbGUID, "dbx")},
 		{"Separator", measureSha384([]byte(separatorEventData))},
-		{"ACPI etc/table-loader", measureSha384(loader)},
-		{"ACPI etc/acpi/rsdp", measureSha384(rsdp)},
-		{"ACPI etc/acpi/tables", measureSha384(tables)},
+		{"ACPI etc/table-loader", acpiLoader},
+		{"ACPI etc/acpi/rsdp", acpiRsdp},
+		{"ACPI etc/acpi/tables", acpiTables},
 		{"EFI variable BootOrder", measureBootOrder()},
 		{"EFI variable Boot0000 (UiApp)", measureBoot0000()},
 		// TODO: a second separator was noted as "only present in TCB_SVN 6", but it is not

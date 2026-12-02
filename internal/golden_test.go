@@ -18,7 +18,8 @@ type goldenCase struct {
 	MemoryMB      uint64 `json:"memory_mb"`
 	CPUs          uint8  `json:"cpus"`
 	TCBVersion    uint8  `json:"tcb_version"`
-	Templates     string `json:"templates"`
+	Templates     string `json:"templates,omitempty"` // legacy template directory
+	AcpiDir       string `json:"acpi_dir,omitempty"`  // directory with the three fw_cfg blobs
 	RootfsSHA256  string `json:"rootfs_sha256"`
 	ComposeSHA256 string `json:"compose_sha256"`
 	FilesSHA256   string `json:"docker_files_sha256,omitempty"`
@@ -83,10 +84,17 @@ func TestGolden(t *testing.T) {
 				MemorySizeMB:        c.MemoryMB,
 				CPUCount:            c.CPUs,
 				TCBVersion:          c.TCBVersion,
-				TemplatesPath:       filepath.Join(base, c.Templates),
 				RootfsSHA256:        unhex(c.RootfsSHA256),
 				DockerComposeSHA256: unhex(c.ComposeSHA256),
 				DockerFilesSHA256:   unhex(c.FilesSHA256),
+			}
+			if c.AcpiDir != "" {
+				cfg.Acpi, err = ReadAcpiBlobs(os.DirFS(base), c.AcpiDir)
+			} else {
+				cfg.Acpi, err = AcpiBlobsFromTemplate(filepath.Join(base, c.Templates), c.CPUs)
+			}
+			if err != nil {
+				t.Fatal(err)
 			}
 			m, err := MeasureTdxQemu(cfg)
 			if err != nil {

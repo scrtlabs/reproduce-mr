@@ -12,12 +12,19 @@ go install github.com/scrtlabs/reproduce-mr@latest
 
 ## Usage
 
+```
+reproduce-mr [measure] [flags]   compute MRTD and RTMR0-3 from build artifacts (default)
+reproduce-mr acpi <command>      work with published ACPI profiles (list, hash, split, import-template)
+```
+
+### measure
+
 ```bash
 reproduce-mr -tcbver 7 -cpu 1 -memory 2G \
   -fw ovmf.fd -kernel bzImage -initrd initramfs.cpio.gz \
   -rootfs rootfs-prod.iso -dockercompose docker-compose.yaml \
   -cmdline "console=ttyS0 loglevel=7 clearcpuid=mtrr,rtmr ro" \
-  -templates <ACPI templates dir> [-dockerfiles docker-files.tar] [-json] [-events] [-v]
+  -acpi-profile <profile> [-dockerfiles docker-files.tar] [-json] [-events] [-v]
 ```
 
 | Flag | Meaning |
@@ -27,7 +34,9 @@ reproduce-mr -tcbver 7 -cpu 1 -memory 2G \
 | `-cmdline` | Kernel command line passed to QEMU with `-append` |
 | `-cpu`, `-memory` | vCPU count (1-255) and memory size of the VM |
 | `-tcbver` | TDX module MRTD algorithm: `6` or `7` |
-| `-templates` | Directory with ACPI table templates `template_qemu_cpu<N>.hex` |
+| `-acpi-profile` | Published ACPI profile of the host (see [acpi/README.md](acpi/README.md)); profiles are built into the binary, `-acpi-root` overrides |
+| `-acpi` | Directory with raw ACPI blobs (`tables.bin`, `rsdp.bin`, `table-loader.bin`), e.g. dumped from a node |
+| `-templates` | Deprecated: legacy `template_qemu_cpu<N>.hex` directory |
 | `-events` | Also print the expected event list of each RTMR |
 | `-v` | Print the expected event lists to stderr |
 

@@ -1,31 +1,43 @@
 package main
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
-	"flag"
 	"fmt"
-	"io"
 	"os"
 	"strconv"
 	"strings"
-
-	"github.com/scrtlabs/reproduce-mr/internal"
 )
 
-type eventOutput struct {
-	Name   string `json:"name"`
-	Digest string `json:"digest"`
+const usage = `reproduce-mr computes and checks TDX measurements of SecretVM guests.
+
+Usage:
+  reproduce-mr [measure] [flags]   compute MRTD and RTMR0-3 from build artifacts (default)
+  reproduce-mr acpi <command>      work with published ACPI profiles (list, hash, split, import-template)
+
+Run "reproduce-mr <command> -h" for the flags of a command.
+`
+
+func main() {
+	args := os.Args[1:]
+	cmd := "measure"
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		cmd, args = args[0], args[1:]
+	}
+	switch cmd {
+	case "measure":
+		runMeasure(args)
+	case "acpi":
+		runAcpi(args)
+	case "help":
+		fmt.Print(usage)
+	default:
+		fmt.Fprint(os.Stderr, usage)
+		fatalf("unknown command %q", cmd)
+	}
 }
 
-type measurementOutput struct {
-	MRTD   string                   `json:"mrtd"`
-	RTMR0  string                   `json:"rtmr0"`
-	RTMR1  string                   `json:"rtmr1"`
-	RTMR2  string                   `json:"rtmr2"`
-	RTMR3  string                   `json:"rtmr3"`
-	Events map[string][]eventOutput `json:"events,omitempty"`
+func fatalf(format string, args ...any) {
+	fmt.Fprintf(os.Stderr, "Error: "+format+"\n", args...)
+	os.Exit(1)
 }
 
 // parseMemorySize parses a human readable memory size (e.g., "1G", "512M") into megabytes
@@ -78,162 +90,4 @@ func (m *memoryValue) Set(value string) error {
 	}
 	*m = memoryValue(mb)
 	return nil
-}
-
-func fatalf(format string, args ...any) {
-	fmt.Fprintf(os.Stderr, "Error: "+format+"\n", args...)
-	os.Exit(1)
-}
-
-// sha256File hashes a file without loading it into memory (rootfs images can be several GB).
-func sha256File(path string) ([]byte, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return nil, err
-	}
-	return h.Sum(nil), nil
-}
-
-func main() {
-	var (
-		fwPath            string
-		kernelPath        string
-		initrdPath        string
-		rootfsPath        string
-		dockerComposePath string
-		dockerFilesPath   string
-		memorySize        memoryValue = 2048 // 2G default (in MB)
-		cpuCountUint      uint
-		tcbver            uint
-		kernelCmdline     string
-		jsonOutput        bool
-		showEvents        bool
-		verbose           bool
-		templatesPath     string
-	)
-
-	flag.StringVar(&fwPath, "fw", "", "Path to firmware file (ovmf.fd)")
-	flag.StringVar(&kernelPath, "kernel", "", "Path to kernel file (bzImage)")
-	flag.StringVar(&initrdPath, "initrd", "", "Path to initrd file")
-	flag.StringVar(&rootfsPath, "rootfs", "", "Path to rootfs image (ISO)")
-	flag.StringVar(&dockerComposePath, "dockercompose", "", "Path to docker compose file")
-	flag.StringVar(&dockerFilesPath, "dockerfiles", "", "Path to docker files archive (docker-files.tar)")
-	flag.Var(&memorySize, "memory", "Memory size (e.g., 512M, 1G, 2G)")
-	flag.UintVar(&tcbver, "tcbver", 0, "TCB version (currently only 6 and 7 are supported)")
-	flag.UintVar(&cpuCountUint, "cpu", 1, "Number of CPUs (1-255)")
-	flag.StringVar(&kernelCmdline, "cmdline", "", "Kernel command line")
-	flag.BoolVar(&jsonOutput, "json", false, "Output in JSON format")
-	flag.BoolVar(&showEvents, "events", false, "Include the expected event list of each RTMR in the output")
-	flag.BoolVar(&verbose, "v", false, "Print the expected event lists to stderr")
-	flag.StringVar(&templatesPath, "templates", "", "Path to ACPI templates directory")
-	flag.Parse()
-
-	if templatesPath == "" {
-		flag.Usage()
-		fatalf("templates path is required")
-	}
-	if fwPath == "" || kernelPath == "" {
-		flag.Usage()
-		fatalf("firmware and kernel paths are required")
-	}
-	if cpuCountUint < 1 || cpuCountUint > 255 {
-		fatalf("CPU count must be between 1 and 255, got %d", cpuCountUint)
-	}
-
-	cfg := &internal.TdxQemuConfig{
-		KernelCmdline: kernelCmdline,
-		MemorySizeMB:  uint64(memorySize),
-		CPUCount:      uint8(cpuCountUint),
-		TCBVersion:    uint8(min(tcbver, 255)),
-		TemplatesPath: templatesPath,
-	}
-
-	var err error
-	if cfg.Firmware, err = os.ReadFile(fwPath); err != nil {
-		fatalf("reading firmware file: %v", err)
-	}
-	if cfg.Kernel, err = os.ReadFile(kernelPath); err != nil {
-		fatalf("reading kernel file: %v", err)
-	}
-	if initrdPath != "" {
-		if cfg.Initrd, err = os.ReadFile(initrdPath); err != nil {
-			fatalf("reading initrd file: %v", err)
-		}
-	}
-
-	// RTMR3 inputs. init-tdx always extends the compose and rootfs hashes; for compatibility a
-	// missing file is measured as empty input, with a warning.
-	hashOrEmpty := func(path, what string) []byte {
-		if path == "" {
-			fmt.Fprintf(os.Stderr, "Warning: no %s given; RTMR3 uses the hash of empty input\n", what)
-			h := sha256.Sum256(nil)
-			return h[:]
-		}
-		d, err := sha256File(path)
-		if err != nil {
-			fatalf("reading %s: %v", what, err)
-		}
-		return d
-	}
-	cfg.DockerComposeSHA256 = hashOrEmpty(dockerComposePath, "docker compose file")
-	cfg.RootfsSHA256 = hashOrEmpty(rootfsPath, "rootfs image")
-	if dockerFilesPath != "" {
-		if cfg.DockerFilesSHA256, err = sha256File(dockerFilesPath); err != nil {
-			fatalf("reading docker files: %v", err)
-		}
-	}
-
-	measurements, err := internal.MeasureTdxQemu(cfg)
-	if err != nil {
-		fatalf("calculating measurements: %v", err)
-	}
-
-	registers := []string{"RTMR0", "RTMR1", "RTMR2", "RTMR3"}
-	if verbose {
-		for i, r := range registers {
-			fmt.Fprint(os.Stderr, internal.FormatEvents(r, measurements.Events[i]))
-		}
-	}
-
-	if jsonOutput {
-		output := measurementOutput{
-			MRTD:  hex.EncodeToString(measurements.MRTD),
-			RTMR0: hex.EncodeToString(measurements.RTMR0),
-			RTMR1: hex.EncodeToString(measurements.RTMR1),
-			RTMR2: hex.EncodeToString(measurements.RTMR2),
-			RTMR3: hex.EncodeToString(measurements.RTMR3),
-		}
-		if showEvents {
-			output.Events = map[string][]eventOutput{}
-			for i, r := range registers {
-				for _, e := range measurements.Events[i] {
-					output.Events[strings.ToLower(r)] = append(output.Events[strings.ToLower(r)],
-						eventOutput{Name: e.Name, Digest: hex.EncodeToString(e.Digest)})
-				}
-			}
-		}
-		jsonData, err := json.MarshalIndent(output, "", "  ")
-		if err != nil {
-			fatalf("encoding JSON: %v", err)
-		}
-		fmt.Println(string(jsonData))
-		return
-	}
-
-	fmt.Printf("MRTD: %x\n", measurements.MRTD)
-	fmt.Printf("RTMR0: %x\n", measurements.RTMR0)
-	fmt.Printf("RTMR1: %x\n", measurements.RTMR1)
-	fmt.Printf("RTMR2: %x\n", measurements.RTMR2)
-	fmt.Printf("RTMR3: %x\n", measurements.RTMR3)
-	if showEvents {
-		fmt.Println()
-		for i, r := range registers {
-			fmt.Print(internal.FormatEvents(r, measurements.Events[i]))
-		}
-	}
 }

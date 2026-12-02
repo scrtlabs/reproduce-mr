@@ -10,6 +10,16 @@ import (
 	"strings"
 )
 
+// AcpiBlobsFromTemplate converts a legacy tables template into the three fw_cfg blobs, with the
+// RSDP and loader script reconstructed by GenerateTablesQemu.
+func AcpiBlobsFromTemplate(templatesPath string, cpuCount uint8) (*AcpiBlobs, error) {
+	tables, rsdp, loader, err := GenerateTablesQemu(templatesPath, cpuCount)
+	if err != nil {
+		return nil, err
+	}
+	return &AcpiBlobs{Tables: tables, Rsdp: rsdp, Loader: loader}, nil
+}
+
 // GenerateTablesQemu builds the three ACPI blobs QEMU serves over fw_cfg (etc/acpi/tables,
 // etc/acpi/rsdp and etc/table-loader) from a template of the tables blob for the given CPU
 // count. The RSDP and the loader script are reconstructed for QEMU's q35 table layout
