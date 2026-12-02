@@ -62,7 +62,6 @@ func GenerateTablesQemu(templatesPath string, memorySize uint64, cpuCount uint8)
 	var rsdtAddress [4]byte
 	binary.LittleEndian.PutUint32(rsdtAddress[:], rsdtOffset)
 	rsdp = append(rsdp, rsdtAddress[:]...)
-	fmt.Printf("RSDP: %s\n", rsdp)
 
 	// Generate table loader commands.
 	const ldrLength = 4096
