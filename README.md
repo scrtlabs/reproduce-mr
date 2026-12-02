@@ -16,6 +16,7 @@ go install github.com/scrtlabs/reproduce-mr@latest
 reproduce-mr [measure] [flags]   compute MRTD and RTMR0-3 from build artifacts (default)
 reproduce-mr verify [flags]      check a node's event log and quote against them
 reproduce-mr acpi <command>      work with published ACPI profiles (list, hash, split, import-template)
+reproduce-mr registry [flags]    generate secretvm-verify registry rows for a release
 ```
 
 ### measure
@@ -58,6 +59,11 @@ reproduce-mr verify -eventlog node/ccel.bin -quote quote.hex -acpi-blobs node \
 count from its ACPI events, derives the memory size from its TD HOB event, then compares every
 expected event with the logged one and reports which input differs. It does not check the
 quote's signature; verify the quote with Intel DCAP (e.g. secretvm-verify) first.
+
+### registry
+
+`reproduce-mr registry -spec release.json -header <build flags>` prints rows for
+secretvm-verify's `artifacts_registry/tdx.csv`, one per VM size and published ACPI profile.
 
 ### Output Format
 The tool outputs the following measurements:

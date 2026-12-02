@@ -18,7 +18,8 @@ import (
 //go:embed all:acpi
 var publishedAcpi embed.FS
 
-// buildFlags are the build artifacts and launch parameters shared by measure and verify.
+// buildFlags are the build artifacts and launch parameters shared by measure, verify and
+// registry.
 type buildFlags struct {
 	fw, kernel, initrd, cmdline       string
 	rootfs, dockerCompose, dockerFile string

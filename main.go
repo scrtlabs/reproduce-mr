@@ -13,6 +13,7 @@ Usage:
   reproduce-mr [measure] [flags]   compute MRTD and RTMR0-3 from build artifacts (default)
   reproduce-mr verify [flags]      check a node's event log and quote against them
   reproduce-mr acpi <command>      work with published ACPI profiles (list, hash, split, import-template)
+  reproduce-mr registry [flags]    generate secretvm-verify registry rows for a release
 
 Run "reproduce-mr <command> -h" for the flags of a command.
 `
@@ -30,6 +31,8 @@ func main() {
 		runVerify(args)
 	case "acpi":
 		runAcpi(args)
+	case "registry":
+		runRegistry(args)
 	case "help":
 		fmt.Print(usage)
 	default:
